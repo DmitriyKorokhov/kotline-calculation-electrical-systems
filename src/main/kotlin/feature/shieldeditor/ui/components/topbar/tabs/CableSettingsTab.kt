@@ -28,10 +28,9 @@ fun CableSettingsTab(data: ShieldData) {
     fun updateTemp(insulation: String) {
         data.cableInsulation = insulation
         data.cableTemperature = when (insulation) {
-            "PVC" -> "20"
-            "XLPE" -> "20"
-            "Polymer" -> "20"
-            else -> "20"
+            "XLPE" -> "90"
+            "PVC", "Polymer" -> "70"
+            else -> "70"
         }
     }
 

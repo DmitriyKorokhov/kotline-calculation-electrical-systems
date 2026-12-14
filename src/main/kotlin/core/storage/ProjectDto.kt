@@ -139,13 +139,35 @@ data class SerializableShieldData(
     val phaseL1: String,
     val phaseL2: String,
     val phaseL3: String,
+    val phaseImbalancePercent: String = "0.0",
     val demandFactor: String,
     val simultaneityFactor: String,
     val totalInstalledPower: String,
     val totalCalculatedPower: String,
     val averageCosPhi: String,
     val totalCurrent: String,
-    val shieldDemandFactor: String
+    val shieldDemandFactor: String,
+    val hasOverloadProtection: Boolean = true,
+    val protectionCurrentThreshold: String = "40",
+    val protectionFactorLow: String = "0.87",
+    val protectionFactorHigh: String = "0.93",
+    val cableMaterial: String = "Copper",
+    val cableInsulation: String = "PVC",
+    val cableDescentPercent: String = "6",
+    val cableTerminationMeters: String = "6",
+    val maxVoltageDropPercent: String = "5",
+    val cableTemperature: String = "70",
+    val cableInductiveResistance: String = "0.08",
+    val cableIsFlexible: Boolean = false,
+    val reserveTier1: String = "25",
+    val reserveTier2: String = "17",
+    val reserveTier3: String = "12",
+    val reserveTier4: String = "10",
+    val singleCoreThreshold: String = "70",
+    val numberingOrder: String = "Parallel",
+    val numberingLeftToRight: Boolean = true,
+    val groupNumberingOrder: String = "Auto",
+    val phaseDistributionMode: String = "Auto"
 )
 
 @Serializable
@@ -169,14 +191,17 @@ data class SerializableConsumerModel(
     val voltageDropV: String,
     val cableLength: String = "",
     val shortCircuitCurrentkA: String = "",
-    val additionalProtections: List<SerializableAdditionalProtection> = emptyList()
+    val additionalProtections: List<SerializableAdditionalProtection> = emptyList(),
+    val protectionType: String = "",
+    val isReserve: Boolean = false
 )
 
 @Serializable
 data class SerializableAdditionalProtection(
     val breakerNumber: String,
     val protectionDevice: String,
-    val protectionPoles: String
+    val protectionPoles: String,
+    val protectionType: String = ""
 )
 
 @Serializable

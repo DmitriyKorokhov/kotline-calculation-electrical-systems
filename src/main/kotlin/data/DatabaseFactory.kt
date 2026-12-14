@@ -13,7 +13,6 @@ object DatabaseFactory {
         }
 
         val dbFile = File(appDataDir, "equipment.db")
-        val isFirstLaunch = !dbFile.exists()
 
         val db = Database.connect("jdbc:sqlite:${dbFile.absolutePath}", "org.sqlite.JDBC")
 
@@ -27,11 +26,6 @@ object DatabaseFactory {
                 CableCurrentRatings
             )
         }
-
-        if (isFirstLaunch) {
-            DbSeeder.seedInitialData()
-        } else {
-            DbSeeder.seedInitialData()
-        }
+        DbSeeder.seedInitialData()
     }
 }

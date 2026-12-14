@@ -18,7 +18,12 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 
 @Composable
-fun WindowScope.HomeTitleBar(windowState: WindowState, onClose: () -> Unit) {
+fun WindowScope.HomeTitleBar(
+    windowState: WindowState,
+    onClose: () -> Unit,
+    showTitle: Boolean = true,
+    quickActions: @Composable RowScope.() -> Unit = {}
+) {
     WindowDraggableArea {
         Row(
             modifier = Modifier
@@ -27,16 +32,20 @@ fun WindowScope.HomeTitleBar(windowState: WindowState, onClose: () -> Unit) {
                 .background(MaterialTheme.colors.surface),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Название приложения
-            Text(
-                text = "Редактор электрических систем",
-                modifier = Modifier.padding(start = 16.dp),
-                style = MaterialTheme.typography.subtitle2,
-                color = MaterialTheme.colors.onSurface
-            )
+            if (showTitle) {
+                Text(
+                    text = "Редактор электрических систем",
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    style = MaterialTheme.typography.subtitle2,
+                    color = MaterialTheme.colors.onSurface
+                )
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            quickActions()
 
             Spacer(modifier = Modifier.weight(1f))
-
             // Кнопки управления окном
             Box(modifier = Modifier.size(40.dp).clickable { windowState.isMinimized = true }, contentAlignment = Alignment.Center) {
                 Text("—", color = MaterialTheme.colors.onSurface)

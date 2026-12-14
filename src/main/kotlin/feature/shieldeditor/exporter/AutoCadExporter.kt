@@ -203,6 +203,7 @@ object AutoCadExporter {
     ): String {
         return """
 FILEDIA 0
+SECURELOAD 0
 (load "${toAcad(lspAbs)}")
 (C:GENERATE-SCHEME "${toAcad(csvAbs)}" "${toAcad(logAbs)}")
 _.SAVEAS
@@ -346,7 +347,7 @@ _.QUIT
         val outBuilder = StringBuilder()
         val readerThread = Thread {
             try {
-                proc.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+                proc.inputStream.bufferedReader(StandardCharsets.UTF_16LE).useLines { lines ->
                     lines.forEach { outBuilder.appendLine(it) }
                 }
             } catch (_: Exception) { /* ignore */ }

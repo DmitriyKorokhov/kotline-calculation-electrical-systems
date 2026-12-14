@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -23,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import feature.shieldeditor.ui.calculation.CableCalculator
 import feature.shieldeditor.ui.calculation.CalculationEngine
-import feature.shieldeditor.ui.calculation.PhaseDistributor
 import feature.shieldeditor.ui.components.*
 import feature.shieldeditor.ui.components.topbar.CalculationWindow
 import feature.shieldeditor.ui.dialogs.AddConsumerDialog
@@ -43,9 +41,16 @@ private val SCROLLBAR_HEIGHT: Dp = 22.dp
 
 private data class DialogTarget(val colIndex: Int, val protectionIndex: Int)
 
-@OptIn(ExperimentalAnimationApi::class, ExperimentalComposeUiApi::class)
+
 @Composable
-fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Unit) {
+fun ShieldEditorView(
+    shieldId: Int?,
+    onBack: () -> Unit,
+    onSaveProject: () -> Unit,
+    exportTrigger: Int = 0,
+    undoTrigger: Int = 0,
+    redoTrigger: Int = 0
+) {
     // данные щита (ShieldData поля уже mutableStateOf)
     val data = remember { ShieldStorage.loadOrCreate(shieldId) }
     // Менеджер истории
@@ -97,11 +102,31 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
     var showInputTypeDialog by remember { mutableStateOf(false) }
 
     var showCalculationWindow by remember { mutableStateOf(false) }
-
-    val focusRequester = remember { FocusRequester() }
+    var showSelectivityWindow by remember { mutableStateOf(false) }
 
     var showExportDialog by remember { mutableStateOf(false) }
 
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(exportTrigger) {
+        if (exportTrigger > 0) showExportDialog = true
+    }
+    LaunchedEffect(undoTrigger) {
+        if (undoTrigger > 0) {
+            shieldHistoryManager.undo(data)
+            historyTrigger++
+            CalculationEngine.recalculateShield(data)
+            saveNow()
+        }
+    }
+    LaunchedEffect(redoTrigger) {
+        if (redoTrigger > 0) {
+            shieldHistoryManager.redo(data)
+            historyTrigger++
+            CalculationEngine.recalculateShield(data)
+            saveNow()
+        }
+    }
     // Запрашиваем фокус при запуске экрана, чтобы ловить нажатия клавиш
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -125,25 +150,12 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                     if (event.isCtrlPressed) {
                         if (event.isShiftPressed) {
                             shieldHistoryManager.redo(data)
-                            historyTrigger++
-                            CalculationEngine.calculateAll(data)
-                            data.consumers.forEach {
-                                CableCalculator.calculateCable(it, data)
-                                CableCalculator.calculateVoltageDrop(it, data)
-                                CableCalculator.calculateShortCircuitCurrent(it, data)
-                            }
-                            saveNow()
                         } else {
                             shieldHistoryManager.undo(data)
-                            historyTrigger++
-                            CalculationEngine.calculateAll(data)
-                            data.consumers.forEach {
-                                CableCalculator.calculateCable(it, data)
-                                CableCalculator.calculateVoltageDrop(it, data)
-                                CableCalculator.calculateShortCircuitCurrent(it, data)
-                            }
-                            saveNow()
                         }
+                        historyTrigger++
+                        CalculationEngine.recalculateShield(data)
+                        saveNow()
                         return@onPreviewKeyEvent true
                     }
                 }
@@ -158,7 +170,8 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                 onSave = { saveNow() },
                 onSaveProject = onSaveProject,
                 onExportDwg = { showExportDialog = true },
-                onCalculationClick = { showCalculationWindow = !showCalculationWindow }
+                onCalculationClick = { showCalculationWindow = !showCalculationWindow },
+                onSelectivityClick = { showSelectivityWindow = !showSelectivityWindow }
             )
 
             Row(Modifier.fillMaxSize()) {
@@ -298,13 +311,7 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                                                 },
                                                 onDataChanged = { saveNow() },
                                                 onCalculationRequired = {
-                                                    CalculationEngine.calculateAll(data)
-                                                    data.consumers.forEach { consumer ->
-                                                        CableCalculator.calculateCable(consumer, data)
-                                                        CableCalculator.calculateVoltageDrop(consumer, data)
-                                                        CableCalculator.calculateShortCircuitCurrent(consumer, data)
-                                                        PhaseDistributor.distributePhases(data)
-                                                    }
+                                                    CalculationEngine.recalculateShield(data)
                                                     saveNow()
                                                 },
                                                 onRecalculateDropOnly = {
@@ -337,14 +344,17 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                         if (showAddDialog) {
                             AddConsumerDialog(
                                 onDismiss = { showAddDialog = false },
-                                onConfirm = { countStr ->
+                                onConfirm = { countStr, isReserve ->
                                     pushHistory(true)
                                     val targetIndex = selectedColumns.singleOrNull()
                                     if (countStr > 0 && targetIndex != null) {
                                         var insertPos = targetIndex + 1
                                         val newIndices = mutableListOf<Int>()
                                         repeat(countStr) {
-                                            val newConsumer = ConsumerModel()
+                                            val newConsumer = ConsumerModel(
+                                                name = if (isReserve) "Резерв" else "",
+                                                isReserve = isReserve
+                                            )
                                             if (insertPos <= data.consumers.size) {
                                                 data.consumers.add(insertPos, newConsumer)
                                                 newIndices.add(insertPos)
@@ -354,10 +364,7 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                                         selectedColumns.clear()
                                         selectedColumns.addAll(newIndices)
 
-                                        CalculationEngine.calculateAll(data)
-                                        data.consumers.forEach { consumer ->
-                                            CableCalculator.calculateCable(consumer, data)
-                                        }
+                                        CalculationEngine.recalculateShield(data)
                                         saveNow()
                                     }
                                     showAddDialog = false
@@ -367,6 +374,13 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
                     }
                 }
             }
+        }
+
+        if (showSelectivityWindow) {
+            feature.shieldeditor.ui.components.topbar.SelectivityWindow(
+                data = data,
+                onDismiss = { showSelectivityWindow = false }
+            )
         }
 
         if (showCalculationWindow) {
@@ -426,9 +440,7 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
 
                         protectionDialogTarget = null
 
-                        CalculationEngine.calculateAll(data)
-                        CableCalculator.calculateCable(consumer, data)
-                        CableCalculator.calculateShortCircuitCurrent(consumer, data)
+                        CalculationEngine.recalculateShield(data)
                         saveNow()
                     }
                 )
@@ -464,11 +476,7 @@ fun ShieldEditorView(shieldId: Int?, onBack: () -> Unit, onSaveProject: () -> Un
 
     // Эффект для автоматического перерасчёта данных щита
     LaunchedEffect(data.consumers.toList(), data.demandFactor, data.simultaneityFactor) {
-        CalculationEngine.calculateAll(data)
-        PhaseDistributor.distributePhases(data)
-        data.consumers.forEach { consumer ->
-            CableCalculator.calculateCable(consumer, data)
-        }
+        CalculationEngine.recalculateShield(data)
         saveNow()
     }
 }

@@ -1,70 +1,124 @@
 package feature.shieldeditor.ui.calculation
 
-import feature.shieldeditor.state.ShieldData
 import core.view.NumberUtils
+import feature.shieldeditor.domain.ConsumerModel
+import feature.shieldeditor.state.ShieldData
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 object CalculationEngine {
 
     private fun parse(value: String?): Double = NumberUtils.parseDouble(value) ?: 0.0
 
     /**
-     * Выполняет полный пересчет данных щита.
+     * Единая точка полного пересчёта щита:
+     * нумерация -> токи и мощности -> фазы -> кабели, dU и КЗ.
+     */
+    fun recalculateShield(data: ShieldData) {
+        calculateAll(data)
+        PhaseDistributor.distributePhases(data)
+        data.consumers.forEach { consumer ->
+            CableCalculator.calculateCable(consumer, data)
+            CableCalculator.calculateVoltageDrop(consumer, data)
+            CableCalculator.calculateShortCircuitCurrent(consumer, data)
+        }
+    }
+
+    /**
+     * Выполняет пересчёт токов потребителей и общих параметров щита.
      */
     fun calculateAll(data: ShieldData) {
-
-        // Запускаем перенумерацию устройств защиты
         ProtectionNumberingEngine.applyNumbering(data)
 
-        // 1. Расчет токов для каждого потребителя
+        // 1. Расчёт токов для каждого потребителя
         data.consumers.forEach { c ->
+            if (c.isReserve) {
+                c.currentA = ""
+                return@forEach
+            }
             val u = parse(c.voltage)
-            val cosPhi = NumberUtils.parseDouble(c.cosPhi) ?: 1.0 // Если null, берем 1.0
-            val pW = parse(c.powerKw) * 1000
+            val cosPhi = (NumberUtils.parseDouble(c.cosPhi) ?: 1.0).coerceIn(0.01, 1.0)
+            val pW = parse(c.powerKw) * 1000.0
 
-            if (u > 0) {
-                // Формула тока: I = P / (U * cosPhi * [sqrt(3) для 3 фаз])
-                // Если U ~ 400В, считаем это 3 фазы
+            if (u > 0.0) {
                 val isThreePhase = abs(u - 400.0) < 5.0
-                val denominator = if (isThreePhase) u * cosPhi * 1.732 else u * cosPhi
-
+                val denominator = if (isThreePhase) u * cosPhi * 1.73205 else u * cosPhi
                 val i = if (denominator > 0.001) pW / denominator else 0.0
-                c.currentA = NumberUtils.formatDoubleTwoDecimals(i)
+                c.currentA = String.format(Locale.US, "%.2f", i)
             } else {
                 c.currentA = ""
             }
         }
 
-        // 2. Расчет общих параметров щита
-        val demandFactor = data.demandFactor.toFloatOrNull() ?: 1.0f
-        val simultaneityFactor = data.simultaneityFactor.toFloatOrNull() ?: 1.0f
+        // 2. Общие параметры щита (только по нерезервным потребителям)
+        val activeConsumers = data.consumers.filter { !it.isReserve }
 
-        // А) Установленная мощность (сумма мощностей всех потребителей в кВт)
-        val totalInstalledW = data.consumers.sumOf { parse(it.installedPowerW) }
-        data.totalInstalledPower = "%.2f".format(totalInstalledW)
+        val demandFactor = NumberUtils.parseDouble(data.demandFactor) ?: 1.0
+        val simultaneityFactor = NumberUtils.parseDouble(data.simultaneityFactor) ?: 1.0
 
-        // Б) Расчетная мощность (Вт)
-        // P_calc = P_installed * Kc * Ko
-        val totalCalculatedW = data.consumers.sumOf { parse(it.powerKw) } * demandFactor * simultaneityFactor
-        data.totalCalculatedPower = "%.2f".format(totalCalculatedW)
+        val totalInstalledKw = activeConsumers.sumOf { parse(it.installedPowerW) }
+        data.totalInstalledPower = String.format(Locale.US, "%.2f", totalInstalledKw)
 
-        // В) Средний cos(φ)
-        val cosPhiValues = data.consumers.mapNotNull { NumberUtils.parseDouble(it.cosPhi) }
-        val avgCosPhi = if (cosPhiValues.isNotEmpty()) cosPhiValues.average() else 0.0
-        data.averageCosPhi = "%.3f".format(avgCosPhi)
+        val sumPowerKw = activeConsumers.sumOf { parse(it.powerKw) }
+        val totalCalculatedKw = sumPowerKw * demandFactor * simultaneityFactor
+        data.totalCalculatedPower = String.format(Locale.US, "%.2f", totalCalculatedKw)
 
-        // Г) Общий ток щита (А)
-        // I_total = P_calc / (1.732 * 400 * cos_avg)
-        val totalCurrent = if (avgCosPhi > 0.001) {
-            totalCalculatedW * 1000 / (1.732 * 400.0 * avgCosPhi)
+        // Средневзвешенный cos(φ)
+        var totalP = 0.0
+        var totalQ = 0.0
+        activeConsumers.forEach { c ->
+            val p = parse(c.powerKw)
+            if (p > 0.0) {
+                val cosPhi = (NumberUtils.parseDouble(c.cosPhi) ?: 1.0).coerceIn(0.01, 1.0)
+                val sinPhi = sqrt(1.0 - cosPhi * cosPhi)
+                val tgPhi = sinPhi / cosPhi
+                totalP += p
+                totalQ += p * tgPhi
+            }
+        }
+        val avgCosPhi = if (totalP > 0.001) {
+            totalP / sqrt(totalP * totalP + totalQ * totalQ)
         } else {
             0.0
         }
-        data.totalCurrent = "%.2f".format(totalCurrent)
+        data.averageCosPhi = String.format(Locale.US, "%.3f", avgCosPhi)
 
-        // Д) Коэф. спроса щита
-        // Кс_щита = Р_расч / Р_уст
-        val shieldDemand = if (totalInstalledW > 0.001) totalCalculatedW / totalInstalledW else 0.0
-        data.shieldDemandFactor = "%.2f".format(shieldDemand)
+        val totalCurrent = if (avgCosPhi > 0.001) {
+            (totalCalculatedKw * 1000.0) / (1.73205 * 400.0 * avgCosPhi)
+        } else {
+            0.0
+        }
+        data.totalCurrent = String.format(Locale.US, "%.2f", totalCurrent)
+
+        val shieldDemand = if (totalInstalledKw > 0.001) totalCalculatedKw / totalInstalledKw else 0.0
+        data.shieldDemandFactor = String.format(Locale.US, "%.2f", shieldDemand)
+    }
+
+    /**
+     * Проверка чувствительности электромагнитного расцепителя к току однофазного КЗ (ПУЭ 1.7.79, 3.1.8).
+     * Возвращает true, если проверка пройдена или недостаточно данных; false — если ток КЗ мал.
+     */
+    fun isShortCircuitSensitivityOk(consumer: ConsumerModel): Boolean {
+        val ikEndKA = NumberUtils.parseDouble(consumer.shortCircuitCurrentkA) ?: return true
+        val protectionStr = consumer.protectionDevice
+        if (protectionStr.isBlank()) return true
+
+        val inMatch = Regex("""(\d+(?:[.,]\d+)?)\s*[AА]""").find(protectionStr) ?: return true
+        val inAmps = NumberUtils.parseDouble(inMatch.groupValues[1]) ?: return true
+
+        // Кратность электромагнитного расцепителя (A=3, Z=3, B=5, C=10, D=20)
+        val curveMatch = Regex("""\b([ABCDZ])\b""").find(protectionStr)
+        val kCurve = when (curveMatch?.groupValues?.get(1)) {
+            "A", "Z" -> 3.0
+            "B" -> 5.0
+            "C" -> 10.0
+            "D" -> 20.0
+            else -> 10.0
+        }
+
+        // Коэффициент надёжности 1.1
+        val requiredIkA = 1.1 * kCurve * inAmps
+        return (ikEndKA * 1000.0) >= requiredIkA
     }
 }

@@ -204,6 +204,27 @@ private fun ProjectCanvasState.loadFromProjectFile(file: ProjectFile) {
         shieldData.averageCosPhi = sData.averageCosPhi
         shieldData.totalCurrent = sData.totalCurrent
         shieldData.shieldDemandFactor = sData.shieldDemandFactor
+        shieldData.hasOverloadProtection = sData.hasOverloadProtection
+        shieldData.protectionCurrentThreshold = sData.protectionCurrentThreshold
+        shieldData.protectionFactorLow = sData.protectionFactorLow
+        shieldData.protectionFactorHigh = sData.protectionFactorHigh
+        shieldData.cableMaterial = sData.cableMaterial
+        shieldData.cableInsulation = sData.cableInsulation
+        shieldData.cableDescentPercent = sData.cableDescentPercent
+        shieldData.cableTerminationMeters = sData.cableTerminationMeters
+        shieldData.maxVoltageDropPercent = sData.maxVoltageDropPercent
+        shieldData.cableTemperature = sData.cableTemperature
+        shieldData.cableInductiveResistance = sData.cableInductiveResistance
+        shieldData.cableIsFlexible = sData.cableIsFlexible
+        shieldData.reserveTier1 = sData.reserveTier1
+        shieldData.reserveTier2 = sData.reserveTier2
+        shieldData.reserveTier3 = sData.reserveTier3
+        shieldData.reserveTier4 = sData.reserveTier4
+        shieldData.singleCoreThreshold = sData.singleCoreThreshold
+        shieldData.numberingOrder = sData.numberingOrder
+        shieldData.numberingLeftToRight = sData.numberingLeftToRight
+        shieldData.groupNumberingOrder = sData.groupNumberingOrder
+        shieldData.phaseDistributionMode = sData.phaseDistributionMode
 
         // Потребители
         shieldData.consumers.clear()
@@ -227,14 +248,17 @@ private fun ProjectCanvasState.loadFromProjectFile(file: ProjectFile) {
                 cableType = c.cableType,
                 voltageDropV = c.voltageDropV,
                 cableLength = c.cableLength,
-                shortCircuitCurrentkA = c.shortCircuitCurrentkA
+                shortCircuitCurrentkA = c.shortCircuitCurrentkA,
+                protectionType = c.protectionType,
+                isReserve = c.isReserve
             )
             c.additionalProtections.forEach { ap ->
                 consumer.additionalProtections.add(
                     AdditionalProtection(
                         breakerNumber = ap.breakerNumber,
                         protectionDevice = ap.protectionDevice,
-                        protectionPoles = ap.protectionPoles
+                        protectionPoles = ap.protectionPoles,
+                        protectionType = ap.protectionType
                     )
                 )
             }
@@ -292,13 +316,35 @@ private fun ShieldData.toSerializable(): SerializableShieldData {
         phaseL1 = this.phaseL1,
         phaseL2 = this.phaseL2,
         phaseL3 = this.phaseL3,
+        phaseImbalancePercent = this.phaseImbalancePercent,
         demandFactor = this.demandFactor,
         simultaneityFactor = this.simultaneityFactor,
         totalInstalledPower = this.totalInstalledPower,
         totalCalculatedPower = this.totalCalculatedPower,
         averageCosPhi = this.averageCosPhi,
         totalCurrent = this.totalCurrent,
-        shieldDemandFactor = this.shieldDemandFactor
+        shieldDemandFactor = this.shieldDemandFactor,
+        hasOverloadProtection = this.hasOverloadProtection,
+        protectionCurrentThreshold = this.protectionCurrentThreshold,
+        protectionFactorLow = this.protectionFactorLow,
+        protectionFactorHigh = this.protectionFactorHigh,
+        cableMaterial = this.cableMaterial,
+        cableInsulation = this.cableInsulation,
+        cableDescentPercent = this.cableDescentPercent,
+        cableTerminationMeters = this.cableTerminationMeters,
+        maxVoltageDropPercent = this.maxVoltageDropPercent,
+        cableTemperature = this.cableTemperature,
+        cableInductiveResistance = this.cableInductiveResistance,
+        cableIsFlexible = this.cableIsFlexible,
+        reserveTier1 = this.reserveTier1,
+        reserveTier2 = this.reserveTier2,
+        reserveTier3 = this.reserveTier3,
+        reserveTier4 = this.reserveTier4,
+        singleCoreThreshold = this.singleCoreThreshold,
+        numberingOrder = this.numberingOrder,
+        numberingLeftToRight = this.numberingLeftToRight,
+        groupNumberingOrder = this.groupNumberingOrder,
+        phaseDistributionMode = this.phaseDistributionMode
     )
 }
 
@@ -323,11 +369,14 @@ private fun ConsumerModel.toSerializable(): SerializableConsumerModel {
         voltageDropV = voltageDropV,
         cableLength = cableLength,
         shortCircuitCurrentkA = shortCircuitCurrentkA,
+        protectionType = protectionType,
+        isReserve = isReserve,
         additionalProtections = this.additionalProtections.map {
             SerializableAdditionalProtection(
                 breakerNumber = it.breakerNumber,
                 protectionDevice = it.protectionDevice,
-                protectionPoles = it.protectionPoles
+                protectionPoles = it.protectionPoles,
+                protectionType = it.protectionType
             )
         }
     )

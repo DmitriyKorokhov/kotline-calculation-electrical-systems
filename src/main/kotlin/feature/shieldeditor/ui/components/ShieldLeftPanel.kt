@@ -160,6 +160,30 @@ fun ShieldLeftPanel(
             Spacer(Modifier.height(8.dp))
         }
 
+        val imbalanceVal = core.view.NumberUtils.parseDouble(data.phaseImbalancePercent) ?: 0.0
+        val isImbalanceError = imbalanceVal > 15.0
+        CompactOutlinedTextField(
+            label = "Перекос фаз, %",
+            value = "${data.phaseImbalancePercent}%",
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FIELD_CONTENT_PADDING,
+            textColor = textColor,
+            focusedBorderColor = if (isImbalanceError) Color.Red else borderColor,
+            unfocusedBorderColor = if (isImbalanceError) Color.Red else Color.LightGray,
+            fontSizeSp = 15,
+            singleLine = true
+        )
+        if (isImbalanceError) {
+            Text(
+                text = "Внимание: перекос > 15%",
+                color = Color(0xFFFF6B6B),
+                style = MaterialTheme.typography.caption,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
         // Блок коэффициентов
         BlockPanel(BLOCK_BLUE) {
             HistoryAwareCompactTextField(

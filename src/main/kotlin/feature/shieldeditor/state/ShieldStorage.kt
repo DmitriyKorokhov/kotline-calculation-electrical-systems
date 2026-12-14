@@ -21,6 +21,7 @@ class ShieldData(
     var phaseL1 by mutableStateOf("0.00")
     var phaseL2 by mutableStateOf("0.00")
     var phaseL3 by mutableStateOf("0.00")
+    var phaseImbalancePercent by mutableStateOf("0.0")
     // Вводимые пользователем
     var demandFactor by mutableStateOf("1.0")         // Коэф. спроса
     var simultaneityFactor by mutableStateOf("1.0") // Коэф. одновременности

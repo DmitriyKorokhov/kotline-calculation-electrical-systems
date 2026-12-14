@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.compose")
     // Добавляем плагин для сериализации
     kotlin("plugin.serialization") version "1.9.22"
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 group = "com.example"

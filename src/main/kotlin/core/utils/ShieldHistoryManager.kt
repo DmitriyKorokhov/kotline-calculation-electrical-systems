@@ -99,6 +99,13 @@ class ShieldHistoryManager(private val maxHistorySize: Int = 50) {
         snapshot.reserveTier4 = this.reserveTier4
         snapshot.singleCoreThreshold = this.singleCoreThreshold
 
+        // В createSnapshot():
+        snapshot.phaseImbalancePercent = this.phaseImbalancePercent
+        snapshot.numberingOrder = this.numberingOrder
+        snapshot.numberingLeftToRight = this.numberingLeftToRight
+        snapshot.groupNumberingOrder = this.groupNumberingOrder
+        snapshot.phaseDistributionMode = this.phaseDistributionMode
+
         return snapshot
     }
 
@@ -144,6 +151,12 @@ class ShieldHistoryManager(private val maxHistorySize: Int = 50) {
         this.reserveTier3 = snapshot.reserveTier3
         this.reserveTier4 = snapshot.reserveTier4
         this.singleCoreThreshold = snapshot.singleCoreThreshold
+
+        this.phaseImbalancePercent = snapshot.phaseImbalancePercent
+        this.numberingOrder = snapshot.numberingOrder
+        this.numberingLeftToRight = snapshot.numberingLeftToRight
+        this.groupNumberingOrder = snapshot.groupNumberingOrder
+        this.phaseDistributionMode = snapshot.phaseDistributionMode
 
         // 2. Восстанавливаем список потребителей
         this.consumers.clear()

@@ -90,8 +90,8 @@ fun ShieldTableColumn(
         targetValue = targetScale,
         animationSpec = spring(stiffness = 400f)
     )
-    val pInst = consumer.installedPowerW.toDoubleOrNull() ?: 0.0
-    val pCalc = consumer.powerKw.toDoubleOrNull() ?: 0.0
+    val pInst = core.view.NumberUtils.parseDouble(consumer.installedPowerW) ?: 0.0
+    val pCalc = core.view.NumberUtils.parseDouble(consumer.powerKw) ?: 0.0
     // Ошибка, если Установленная строго меньше Расчетной
     val isPowerError = pInst < pCalc
     // Определяем цвета на основе ошибки
@@ -101,7 +101,7 @@ fun ShieldTableColumn(
     val dropRegex = Regex("""\(([\d.]+)\%\)""")
     val matchDrop = dropRegex.find(consumer.voltageDropV.replace(",", "."))
     val currentVoltageDropPercent = matchDrop?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-    val maxAllowedDrop = data.maxVoltageDropPercent.replace(",", ".").toDoubleOrNull() ?: 5.0
+    val maxAllowedDrop = core.view.NumberUtils.parseDouble(data.maxVoltageDropPercent.replace(",", ".")) ?: 5.0
     val isVoltageDropError = currentVoltageDropPercent > maxAllowedDrop
     val vDropUnfocusedBorder = if (isVoltageDropError) Color.Red else Color.LightGray
     val vDropFocusedBorder = if (isVoltageDropError) Color.Red else borderColor
@@ -145,12 +145,18 @@ fun ShieldTableColumn(
                         }
                     }
             ) {
-                Text(
-                    text = "Потребитель ${index + 1}",
-                    fontSize = HEADERFONT.sp,
-                    color = animatedTextColor,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (consumer.isReserve) "Резерв ${index + 1}" else "Потребитель ${index + 1}",
+                        fontSize = HEADERFONT.sp,
+                        color = animatedTextColor,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
                 if (showMenu) {
                     ConsumerContextMenu(
                         expanded = true,
@@ -731,19 +737,30 @@ fun ShieldTableColumn(
                 Spacer(Modifier.height(FIELDVSPACE))
 
                 // Ток КЗ в конце линии
-                HistoryAwareCompactTextField(
-                    label = "Ток КЗ в конце КЛ, кА",
-                    value = consumer.shortCircuitCurrentkA,
-                    onValueChange = {},
-                    onPushHistory = { onPushHistory(false) },
-                    historyTrigger = historyTrigger,
-                    contentPadding = FIELDCONTENTPADDING,
-                    fontSizeSp = FIELDFONT,
-                    textColor = textColor,
-                    focusedBorderColor = borderColor,
-                    unfocusedBorderColor = Color.LightGray,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val isKzError = !feature.shieldeditor.ui.calculation.CalculationEngine.isShortCircuitSensitivityOk(consumer)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HistoryAwareCompactTextField(
+                        label = "Ток КЗ в конце КЛ, кА",
+                        value = consumer.shortCircuitCurrentkA,
+                        onValueChange = {},
+                        onPushHistory = { onPushHistory(false) },
+                        historyTrigger = historyTrigger,
+                        contentPadding = FIELDCONTENTPADDING,
+                        fontSizeSp = FIELDFONT,
+                        textColor = textColor,
+                        focusedBorderColor = if (isKzError) Color.Red else borderColor,
+                        unfocusedBorderColor = if (isKzError) Color.Red else Color.LightGray,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (isKzError) {
+                        Text(
+                            text = "Внимание: Iкз мал для отключения",
+                            color = Color(0xFFFF6B6B),
+                            style = MaterialTheme.typography.caption,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -822,7 +839,7 @@ private fun changeCableSection(consumer: ConsumerModel, data: ShieldData, direct
     val sectionStr = if (newSection % 1.0 == 0.0) newSection.toInt().toString() else newSection.toString()
 
     // ПРОВЕРКА: Нужен ли формат одножильного кабеля (SingleCore)?
-    val threshold = data.singleCoreThreshold.toDoubleOrNull() ?: 30.0
+    val threshold = core.view.NumberUtils.parseDouble(data.singleCoreThreshold) ?: 30.0
 
     // ИСПРАВЛЕНИЕ ЗДЕСЬ: Сравниваем новое СЕЧЕНИЕ (newSection) с порогом
     if (newSection > threshold) {

@@ -109,9 +109,7 @@ fun CalculationWindow(
 
         data.groupNumberingOrder = draftData.groupNumberingOrder
         data.phaseDistributionMode = draftData.phaseDistributionMode
-        // Принудительно запускаем пересчет нумерации и фаз с новыми примененными настройками
-        feature.shieldeditor.ui.calculation.ProtectionNumberingEngine.applyNumbering(data)
-        feature.shieldeditor.ui.calculation.PhaseDistributor.distributePhases(data)
+        feature.shieldeditor.ui.calculation.CalculationEngine.recalculateShield(data)
 
         onSave()
     }

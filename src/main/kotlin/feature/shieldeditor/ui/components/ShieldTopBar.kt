@@ -20,7 +20,8 @@ fun ShieldTopBar(
     onSave: () -> Unit,
     onSaveProject: () -> Unit,
     onExportDwg: () -> Unit,
-    onCalculationClick: () -> Unit
+    onCalculationClick: () -> Unit,
+    onSelectivityClick: () -> Unit
 ) {
     var showFileMenu by remember { mutableStateOf(false) }
 
@@ -95,6 +96,14 @@ fun ShieldTopBar(
             onClick = {
                 showFileMenu = false
                 onCalculationClick()
+            }
+        )
+
+        MenuTextItem(
+            text = "Селективность",
+            onClick = {
+                showFileMenu = false
+                onSelectivityClick()
             }
         )
 

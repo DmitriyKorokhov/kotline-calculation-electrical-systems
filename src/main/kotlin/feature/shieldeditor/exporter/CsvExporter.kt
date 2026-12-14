@@ -263,19 +263,21 @@ class CsvExporter {
                 )
             }
 
-            // -- Кабель --
-            drawCableInfo(entries, consumer, absX, y)
+            if (!consumer.isReserve) {
+                // -- Кабель --
+                drawCableInfo(entries, consumer, absX, y)
+
+                // -- УГО --
+                val symbolBlockName = ConsumerLibrary.getTagByName(consumer.name) ?: ConsumerLibrary.FALLBACK_TAG
+                entries += ExportEntry(
+                    blockTypePrefix = "", polesText = null,
+                    x = absX, y = y - 100, attributeText = "",
+                    explicitBlockName = symbolBlockName
+                )
+            }
 
             // -- Таблица --
             drawConsumerTable(entries, consumer, absX, y)
-
-            // -- УГО --
-            val symbolBlockName = ConsumerLibrary.getTagByName(consumer.name) ?: ConsumerLibrary.FALLBACK_TAG
-            entries += ExportEntry(
-                blockTypePrefix = "", polesText = null,
-                x = absX, y = y - 100, attributeText = "",
-                explicitBlockName = symbolBlockName
-            )
         }
 
         // 2. Отрисовка линий (Шины)

@@ -25,7 +25,8 @@ class ConsumerModel(
     voltageDropV: String = "",
     cableLength: String = "",
     shortCircuitCurrentkA: String = "",
-    protectionType: String = ""
+    protectionType: String = "",
+    isReserve: Boolean = false
 ) {
     var name by mutableStateOf(name)
     var roomNumber by mutableStateOf(roomNumber)
@@ -48,6 +49,7 @@ class ConsumerModel(
     var shortCircuitCurrentkA by mutableStateOf(shortCircuitCurrentkA)
     val additionalProtections = mutableStateListOf<AdditionalProtection>()
     var protectionType by mutableStateOf(protectionType)
+    var isReserve by mutableStateOf(isReserve)
 
     fun deepCopy(): ConsumerModel {
         val newModel = ConsumerModel(
@@ -70,7 +72,8 @@ class ConsumerModel(
             voltageDropV = voltageDropV,
             cableLength = cableLength,
             shortCircuitCurrentkA = shortCircuitCurrentkA,
-            protectionType = protectionType
+            protectionType = protectionType,
+            isReserve = isReserve
         )
 
         this.additionalProtections.forEach {
